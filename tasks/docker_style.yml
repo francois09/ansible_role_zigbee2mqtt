@@ -1,0 +1,188 @@
+---
+- name: install packages
+  apt:
+    name: "{{ z2m__default_packages }}"
+    update_cache: yes
+    state: present
+  when:
+    - z2m__install
+
+- name: Z2M install docker repository key
+  get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: /etc/apt/trusted.gpg.d/docker.asc
+    mode: '0644'
+  when:
+    - z2m__install
+    - z2m__install_packaged_docker
+
+- name: Z2M add docker repository
+  apt_repository:
+    repo: deb https://download.docker.com/linux/debian trixie stable
+    state: present
+    filename: z2m_docker_trixie
+  when:
+    - z2m__install
+    - z2m__install_packaged_docker
+
+- name: Z2M install Docker packages
+  apt:
+    name: "{{ z2m__docker_packages }}"
+    update_cache: yes
+    state: present
+  when:
+    - z2m__install
+    - z2m__install_packaged_docker
+
+- name: Get docker compatible version
+  get_url:
+    url: https://get.docker.com
+    dest: /root/get_docker.sh
+    mode: 0755
+  register: get_docker
+  when:
+    - z2m__install
+    - not z2m__install_packaged_docker
+
+- name: Run getDocker
+  shell:
+    cmd: /root/get_docker.sh
+  when:
+    - z2m__install
+    - get_docker is changed
+
+# docker run --name zigbee2mqtt --restart=unless-stopped --device=/dev/serial/by-id/usb-Silicon_Labs_Sonoff_Zigbee_3.0_USB_Dongle_Plus_0001-if00-port0:/dev/ttyACM0 -p 8080:8080 -v $(pwd)/data:/app/data -v /run/udev:/run/udev:ro -e TZ=Europe/Paris ghcr.io/koenkk/zigbee2mqtt
+
+# - name: Setup NodeJS (the ugliest way)
+#   shell: "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -"
+#   when:
+#     - z2m__install
+
+# - name: Update repo now
+#   apt:
+#     update_cache: true
+#   when:
+#     - z2m__install
+
+# - name: install additionnal packages
+#   apt:
+#     name: "{{ z2m__additionnal_packages }}"
+#     update_cache: yes
+#     state: present
+#   when:
+#     - z2m__install
+
+# - name: Enable corepack
+#   shell: "corepack enable"
+#   # become: yes
+#   # become_user: "{{ z2m__owner }}"
+#   when:
+#     - z2m__install
+
+# - name: Update pnpm with corepack
+#   shell: "corepack use pnpm@10.18.3"
+#   become: yes
+#   become_user: "{{ z2m__owner }}"
+#   when:
+#     - z2m__install
+
+# - name: Create zigbee2mqtt directory
+#   file:
+#     path: "{{ z2m__install_dir }}"
+#     owner: "{{ z2m__owner }}"
+#     group: "{{ z2m__group }}"
+#     state: directory
+#     mode: '0755'
+#   when: z2m__install
+
+# - name: Git checkout z2m
+#   git:
+#     repo: "https://github.com/Koenkk/zigbee2mqtt.git"
+#     dest: "{{ z2m__install_dir }}"
+#   ignore_errors: True
+#   when: z2m__install
+
+# - name: Change ownership of cloned repo
+#   file:
+#     state: directory
+#     recurse: yes
+#     path: "{{ z2m__install_dir }}"
+#     owner: "{{ z2m__owner }}"
+#     group: "{{ z2m__group }}"
+#   when: z2m__install
+
+# - name: Check if it's already npm'ed
+#   stat:
+#     path: "{{ z2m__install_dir }}/node_modules"
+#   register: z2m_npmed
+#   check_mode: false
+#   when: z2m__install
+
+# - name: Run npm for install if needed
+#   shell: "cd {{ z2m__install_dir }}; pnpm install --frozen-lockfile"
+#   become: yes
+#   become_user: "{{ z2m__owner }}"
+#   when:
+#     - not z2m_npmed.stat.exists
+#     - z2m__install
+#     - z2m__configure
+
+# - name: Create zigbee2mqtt systemd service file
+#   template:
+#     src: zigbee2mqtt.service
+#     dest: /etc/systemd/system/zigbee2mqtt.service
+#   when: z2m__install
+
+# - name: Stop service
+#   service:
+#     name: zigbee2mqtt.service
+#     state: stopped
+#   when:
+#     - z2m__install
+#     - z2m__configure
+
+# ### TODO ###
+# # - collect existant devices -> Custom facts ?
+# ## We can use yq -y '.devices' "{{ z2m__install_dir }}/data/configuration.yaml"
+# ##
+# # - collect network_key -> Custom facts ?
+# ## We can use yq -y '.advanced.network_key' "{{ z2m__install_dir }}/data/configuration.yaml"
+# ##
+
+# - name: Setup configuration
+#   template:
+#     src: configuration.yaml
+#     dest: "{{ z2m__install_dir }}/data/configuration.yaml"
+#     owner: "{{ z2m__owner }}"
+#     group: "{{ z2m__group }}"
+#   when:
+#     - z2m__install
+#     - z2m__configure
+
+# - name: Start service
+#   service:
+#     name: zigbee2mqtt.service
+#     state: started
+#   when:
+#     - z2m__install
+#     - z2m__configure
+
+# - name: Setup nginx service for restarting always
+#   template:
+#     src: nginx.service
+#     dest: /etc/systemd/system/nginx.service
+#   notify: Reload nginx service
+#   when:
+#     - z2m__install
+#     - z2m__configure
+#     - z2m__sidecar
+
+# - name: Setup nginx config for zigbee
+#   template:
+#     src: zigbee.conf
+#     dest: /etc/nginx/conf.d/zigbee.conf
+#   notify: Reload nginx service
+#   when:
+#     - z2m__install
+#     - z2m__configure
+#     - z2m__sidecar
