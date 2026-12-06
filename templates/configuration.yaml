@@ -1,10 +1,11 @@
-homeassistant: true
+homeassistant:
+  enabled: true
 availability:
+  enabled: true
   active:
     timeout: 10
   passive:
     timeout: 2880
-permit_join: false
 mqtt:
   base_topic: zigbee2mqtt
   server: mqtt://localhost
@@ -19,17 +20,22 @@ advanced:
 {% else %}
   network_key: GENERATE
 {% endif %}
-  homeassistant_legacy_entity_attributes: false
-  legacy_api: false
-  legacy_availability_payload: false
+  last_seen: ISO_8601
 frontend:
+  enabled: true
   auth_token: {{ z2m__auth }}
-device_options:
-  legacy: false
+device_options: {}
 devices:
 {% for dev,value in z2m__devices.items() %}
   '{{ dev }}':
 {%   for k,v in value.items() %}
+{%     if v == False %}
+    {{ k }}: false
+{%     elif v == '' %}
+    {{ k }}: ''
+{%     else %}
     {{ k }}: {{ v }}
+{%     endif %}
 {%   endfor %}
 {% endfor %}
+version: 5
